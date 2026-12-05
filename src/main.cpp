@@ -1,66 +1,29 @@
 #include <Arduino.h>
-#include <driver/i2s.h>
+#include <TFT_eSPI.h>
 
-#define I2S_WS   25
-#define I2S_SCK  26
-#define I2S_SD   33
-#define I2S_PORT I2S_NUM_0
-
-#define SAMPLE_RATE 16000
-#define BUFFER_LEN  256  // Stereo (CH0 + CH1) toplam örnek sayısı
-
-int32_t sBuffer[BUFFER_LEN];
+TFT_eSPI tft = TFT_eSPI();
 
 void setup() {
   Serial.begin(115200);
-  delay(500);
+  tft.init();
+  tft.setRotation(0); // 0: dikey (240x280), 1: yatay (280x240)
+  tft.fillScreen(TFT_BLACK);
 
-  const i2s_config_t i2s_config = {
-    .mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX),
-    .sample_rate = SAMPLE_RATE,
-    .bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT,
-    .channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT,
-    .communication_format = I2S_COMM_FORMAT_STAND_I2S,
-    .intr_alloc_flags = ESP_INTR_FLAG_LEVEL1,
-    .dma_buf_count = 4,
-    .dma_buf_len = 128,
-    .use_apll = false,
-    .tx_desc_auto_clear = false,
-    .fixed_mclk = 0
-  };
+  // Ekran sınırlarını ve renkleri doğrula
+  tft.drawRect(0, 0, tft.width(), tft.height(), TFT_GREEN);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.setTextSize(2);
+  tft.setCursor(20, 40);
+  tft.println("ESP32 + ST7789");
 
-  const i2s_pin_config_t pin_config = {
-    .bck_io_num = I2S_SCK,
-    .ws_io_num = I2S_WS,
-    .data_out_num = I2S_PIN_NO_CHANGE,
-    .data_in_num = I2S_SD
-  };
+  tft.setTextColor(TFT_CYAN, TFT_BLACK);
+  tft.setCursor(20, 80);
+  tft.println("Ekran Hazir!");
 
-  i2s_driver_install(I2S_PORT, &i2s_config, 0, NULL);
-  i2s_set_pin(I2S_PORT, &pin_config);
-  i2s_zero_dma_buffer(I2S_PORT);
+  tft.fillRect(20, 130, 200, 30, TFT_RED);
+  tft.fillRect(20, 170, 200, 30, TFT_GREEN);
+  tft.fillRect(20, 210, 200, 30, TFT_BLUE);
 }
 
 void loop() {
-  size_t bytesRead = 0;
-  i2s_read(I2S_PORT, &sBuffer, sizeof(sBuffer), &bytesRead, portMAX_DELAY);
-
-  int samplesRead = bytesRead / sizeof(int32_t);
-  int32_t peak = 0;
-
-  // L/R -> GND olduğu için aktif ses verisi çift indekslerde (CH0)
-  for (int i = 0; i < samplesRead; i += 2) {
-    int32_t sample = abs(sBuffer[i] >> 14);
-    if (sample > peak) {
-      peak = sample;
-    }
-  }
-
-  Serial.printf("CH0: 0x%08X | CH1: 0x%08X | Peak: %5d ", sBuffer[0], sBuffer[1], peak);
-
-  int bars = constrain(peak / 150, 0, 50);
-  for (int i = 0; i < bars; i++) {
-    Serial.print('#');
-  }
-  Serial.println();
 }
